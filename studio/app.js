@@ -2046,7 +2046,7 @@
     const ces = result.counterexamples || [];
     els.ceTotalPill.textContent = String(ces.length);
     if (ces.length === 0) {
-      els.ceTbody.innerHTML = `<tr><td colspan="6" class="empty-cell">Zero counterexamples within bounded domain.</td></tr>`;
+      els.ceTbody.innerHTML = `<tr><td colspan="6" class="empty-cell">No counterexamples were recorded in this run.</td></tr>`;
       return;
     }
 
@@ -2102,51 +2102,74 @@
       return;
     }
 
-    const avail = benchmarks.filter((b) => b.available !== false && b.p50_us > 0);
-    const maxP50 = Math.max(...avail.map((b) => b.p50_us), 1);
+    const isNativeLoop = (b) => b.native_loop_p50_ns != null || /native c loop/i.test(b.runtime);
+    const isBatch = (b) => (b.batch_size || 1) > 1 || /batch\s*=\s*(?:[2-9]|\d{2,})\b/i.test(b.runtime);
+    const single = benchmarks.filter((b) => !isNativeLoop(b) && !isBatch(b));
+    const maxSingleP50 = Math.max(...single.filter((b) => b.available !== false).map((b) => b.p50_us), 1);
+    const ortSingle = single.find((b) => /^ONNX Runtime/i.test(b.runtime) && b.available !== false && b.p50_us > 0);
+    const groups = [
+      { title: "Single-sample call latency", mode: "single", entries: single },
+      { title: "Batch throughput", mode: "batch", entries: benchmarks.filter((b) => !isNativeLoop(b) && isBatch(b)) },
+      { title: "Native loop (separate measurement)", mode: "native", entries: benchmarks.filter(isNativeLoop) },
+    ];
 
-    els.benchList.innerHTML = benchmarks
-      .map((b) => {
-        if (b.available === false) {
-          return `
-            <div class="bench-row">
-              <div class="bench-row-top">
-                <span class="bench-name">${escapeHtml(b.runtime)}</span>
-                <span class="bench-metrics">unavailable</span>
-              </div>
-              <div class="bench-sub"><span>${escapeHtml(b.note || "")}</span></div>
-            </div>`;
-        }
-        const widthPct = Math.max(3, Math.min(100, (b.p50_us / maxP50) * 100));
-        const isNative = /c99|dll|native/i.test(b.runtime);
-        const isNativeLoop = b.native_loop_p50_ns != null || /native c loop/i.test(b.runtime);
-        const latencyHeadline = isNativeLoop
-          ? `${fmtNum(b.native_loop_p50_ns ?? b.p50_us * 1000, 1)} ns/call (${fmtNum(b.p50_us, 3)} &mu;s)`
-          : `${fmtNum(b.p50_us, 2)} &mu;s p50 · ${fmtNum(b.p99_us, 2)} &mu;s p99`;
-
-        const measuredIps = b.measured_throughput_ips || b.throughput_ips || 0;
-        const speedup = b.speedup_vs_onnx ? `${b.speedup_vs_onnx.toFixed(1)}× vs ORT` : "";
-        const sizeLabel =
-          b.source_bytes && b.binary_bytes
-            ? `src ${fmtBytes(b.source_bytes)} / bin ${fmtBytes(b.binary_bytes)}`
-            : fmtBytes(b.artifact_bytes || b.source_bytes || b.binary_bytes);
-        const compilerTag = b.compiler ? ` · ${b.compiler}` : "";
-
+    function renderBenchmarkRow(b, mode) {
+      if (b.available === false) {
         return `
           <div class="bench-row">
             <div class="bench-row-top">
               <span class="bench-name">${escapeHtml(b.runtime)}</span>
-              <span class="bench-metrics">${latencyHeadline}</span>
+              <span class="bench-metrics">unavailable</span>
             </div>
-            <div class="bench-bar-track">
-              <div class="bench-bar-fill ${isNative ? "is-native" : ""}" style="width:${widthPct.toFixed(1)}%"></div>
-            </div>
-            <div class="bench-sub">
-              <span>Measured Throughput: ${fmtThroughput(measuredIps)} inf/s · ${escapeHtml(speedup)}</span>
-              <span>batch=${b.batch_size || 1} · ${escapeHtml(sizeLabel)}${escapeHtml(compilerTag)} · diff ${fmtNum(b.max_diff_vs_ref, 2)}</span>
-            </div>
+            <div class="bench-sub"><span>${escapeHtml(b.note || "")}</span></div>
           </div>`;
-      })
+      }
+
+      const isC99 = /c99|dll|native/i.test(b.runtime);
+      const measuredIps = b.measured_throughput_ips || b.throughput_ips || 0;
+      const latencyHeadline = mode === "native"
+        ? `${fmtNum(b.native_loop_p50_ns ?? b.p50_us * 1000, 2)} ns/evaluation p50 (loop average)`
+        : mode === "batch"
+          ? `${fmtThroughput(measuredIps)} samples/s`
+          : `${fmtNum(b.p50_us, 2)} &mu;s p50 · ${fmtNum(b.p99_us, 2)} &mu;s p99 per call`;
+      const speedup = mode === "single" && ortSingle && b !== ortSingle && b.p50_us > 0
+        ? ` · ${(ortSingle.p50_us / b.p50_us).toFixed(2)}× vs ONNX Runtime batch 1 (p50)`
+        : "";
+      const sizeLabel = b.source_bytes && b.binary_bytes
+        ? `src ${fmtBytes(b.source_bytes)} / bin ${fmtBytes(b.binary_bytes)}`
+        : fmtBytes(b.artifact_bytes || b.source_bytes || b.binary_bytes);
+      const compilerTag = b.compiler ? ` · ${b.compiler}` : "";
+      const reference = /decompiled|emitted/i.test(b.runtime) || isC99
+        ? "IR"
+        : /onnx runtime|pytorch/i.test(b.runtime) ? "ONNX" : "reference";
+      const widthPct = Math.max(3, Math.min(100, (b.p50_us / maxSingleP50) * 100));
+      const bar = mode === "single"
+        ? `<div class="bench-bar-track">
+             <div class="bench-bar-fill ${isC99 ? "is-native" : ""}" style="width:${widthPct.toFixed(1)}%"></div>
+           </div>`
+        : "";
+      const detail = mode === "batch"
+        ? `${fmtNum(b.p50_us, 3)} &mu;s/sample p50 (amortized over batch)`
+        : `Measured throughput: ${fmtThroughput(measuredIps)} samples/s${escapeHtml(speedup)}`;
+
+      return `
+        <div class="bench-row">
+          <div class="bench-row-top">
+            <span class="bench-name">${escapeHtml(b.runtime)}</span>
+            <span class="bench-metrics">${latencyHeadline}</span>
+          </div>
+          ${bar}
+          <div class="bench-sub">
+            <span>${detail}</span>
+            <span>${escapeHtml(sizeLabel)}${escapeHtml(compilerTag)} · sampled max diff vs ${reference}: ${fmtNum(b.max_diff_vs_ref, 2)}</span>
+          </div>
+        </div>`;
+    }
+
+    els.benchList.innerHTML = groups
+      .filter(({ entries }) => entries.length)
+      .map(({ title, mode, entries }) =>
+        `<p class="card-sub"><strong>${title}</strong></p>${entries.map((b) => renderBenchmarkRow(b, mode)).join("")}`)
       .join("");
   }
 

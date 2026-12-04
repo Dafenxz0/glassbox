@@ -181,6 +181,48 @@ def test_load_onnx_matmul_add_clip_and_default_domain(tmp_path: Path) -> None:
     assert np.max(np.abs(loaded.predict(X) - _manual_mlp_forward(layers, X))) < 1e-5
 
 
+@pytest.mark.parametrize("use_integer_cast", [False, True])
+def test_load_onnx_constant_cast_matches_runtime(
+    tmp_path: Path, use_integer_cast: bool
+) -> None:
+    if use_integer_cast:
+        weights = np.array([[1.75], [-2.25]], dtype=np.float32)
+        cast_nodes = [
+            helper.make_node("Cast", ["original"], ["integer"], to=TensorProto.INT32),
+            helper.make_node("Cast", ["integer"], ["weights"], to=TensorProto.FLOAT),
+        ]
+    else:
+        # These values change when converted to float32. Single-feature test
+        # rows isolate each coefficient without introducing rounding of sums.
+        weights = np.array([[1.0 + 2.0**-25], [-2.0 - 2.0**-24]], dtype=np.float64)
+        cast_nodes = [
+            helper.make_node("Cast", ["original"], ["weights"], to=TensorProto.FLOAT)
+        ]
+    graph = helper.make_graph(
+        nodes=[*cast_nodes, helper.make_node("MatMul", ["x", "weights"], ["y"])],
+        name="constant_cast",
+        inputs=[helper.make_tensor_value_info("x", TensorProto.FLOAT, [None, 2])],
+        outputs=[helper.make_tensor_value_info("y", TensorProto.FLOAT, [None, 1])],
+        initializer=[numpy_helper.from_array(weights, name="original")],
+    )
+    model = helper.make_model(graph, opset_imports=[helper.make_opsetid("", 17)], ir_version=8)
+    onnx_path = tmp_path / "constant_cast.onnx"
+    onnx.save(model, onnx_path)
+
+    loaded = load_onnx(onnx_path)
+    inputs = np.eye(2, dtype=np.float32)
+    layers = loaded.extract_mlp_layers()
+    if use_integer_cast:
+        assert loaded.metadata.is_piecewise_linear is False
+        assert layers is None
+        np.testing.assert_array_equal(loaded.predict(inputs), [[1.0], [-2.0]])
+    else:
+        assert loaded.metadata.is_piecewise_linear is True
+        assert layers is not None
+        assert not np.array_equal(layers[0].weight, weights.T)
+        np.testing.assert_array_equal(loaded.predict(inputs), _manual_mlp_forward(layers, inputs))
+
+
 def test_non_mlp_skip_connection_falls_back_gracefully(tmp_path: Path) -> None:
     class SkipNet(nn.Module):
         def __init__(self) -> None:
