@@ -379,6 +379,11 @@
     els.paretoPreviewBar.hidden = true;
     $("run-title").textContent = modelId;
     const url = new URL(location.href);
+    if (url.searchParams.get("model") !== modelId) {
+      url.searchParams.delete("compareA");
+      url.searchParams.delete("compareB");
+      if (url.hash === "#decision-compare") url.hash = "";
+    }
     url.searchParams.set("model", modelId);
     history.replaceState(null, "", url);
     showBanner(`Loading ${modelId}…`);
@@ -445,6 +450,12 @@
     renderAllPanels(result);
     renderMriHeatmap();
     initDefaultExplanation(result);
+    window.GlassBoxCompare.load({
+      result,
+      trace: (point) => buildClientExplanation(point),
+      getPoint: () => state.explainedPoint,
+      share: state.mode === "static",
+    });
   }
 
   /* ============================================================

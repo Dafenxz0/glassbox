@@ -1691,3 +1691,49 @@ dialog::backdrop {
   .tablist { gap: 0; }[role="tab"] { padding: 6px 8px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; scroll-behavior: auto !important; } }
+
+/* Decision A/B: keep the two input vectors aligned, including on narrow screens. */
+.decision-compare { scroll-margin-block-start: 5rem; }
+.compare-fields, .compare-regimes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+.compare-fields fieldset {
+  min-inline-size: 0;
+  display: grid;
+  gap: 0.55rem;
+  margin: 0;
+  padding: 0.65rem;
+  border: 1px solid currentColor;
+  border-color: color-mix(in srgb, currentColor 24%, transparent);
+  border-radius: 0.5rem;
+}
+.compare-fields legend, .compare-regimes span {
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+.compare-field { display: grid; gap: 0.2rem; font-size: 0.75rem; overflow-wrap: anywhere; }
+.compare-field input {
+  width: 100%;
+  min-width: 0;
+  padding: 0.38rem;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+.compare-use { white-space: normal; }
+.compare-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-block: 0.75rem; }
+.compare-error:empty, .compare-share-status:empty { display: none; }
+.compare-regimes span { border: 1px solid color-mix(in srgb, currentColor 22%, transparent); padding: 0.4rem; border-radius: 0.35rem; }
+.compare-decision { margin-block: 0.8rem; font-size: 0.85rem; overflow-wrap: anywhere; }
+.compare-decision p { margin-block: 0.35rem; }
+.compare-decision progress { width: 100%; }
+.compare-values { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 0.75rem; }
+.compare-values caption { text-align: left; font-weight: 700; padding-block-end: 0.4rem; }
+.compare-values th, .compare-values td {
+  padding: 0.35rem 0.15rem;
+  text-align: start;
+  border-block-end: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}

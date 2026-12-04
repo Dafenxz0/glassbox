@@ -25,7 +25,7 @@ On Windows PowerShell, activate the environment with `.\.venv\Scripts\Activate.p
 
 ## Explore in Studio
 
-The hosted Studio opens four recorded executions without installing Python. Select a model, inspect C99 or Rust, click a decision region, open its certificate or download its source. Each model has a shareable link.
+The hosted Studio opens four recorded executions without installing Python. Select a model, inspect C99 or Rust, click a decision region, open its certificate or download its source. Each model has a shareable link. In **Decision A/B**, edit two input vectors or pin points from the decision trace to see their regions, the first guard that changes sides, its approximate boundary along A → B, and each symbolic output difference. Share links for recorded demos include both input vectors; local runs stay local.
 
 For uploads, custom slices and fresh verification runs, start the local engine. From a checkout, install with `python -m pip install .`; if you already have the built wheel, install it with `python -m pip install /path/to/glassbox_decompiler-0.2.0-py3-none-any.whl`. A regular install includes the Studio UI and example models, so no checkout is required to launch it.
 
