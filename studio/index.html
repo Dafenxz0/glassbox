@@ -287,6 +287,24 @@
         </div>
       </section>
 
+      <section class="card decision-compare" id="decision-compare" aria-labelledby="compare-title" hidden>
+        <div class="card-head">
+          <h2 class="card-title" id="compare-title">Decision A/B</h2>
+          <span class="tag-pill">Boundary explorer</span>
+        </div>
+        <p class="card-sub">Change any input or pin a point from the decision trace. See where the symbolic program takes a different path.</p>
+        <form novalidate>
+          <div class="compare-fields"></div>
+          <div class="compare-actions">
+            <button type="submit" class="btn btn-primary btn-sm">Compare A/B</button>
+            <button type="button" class="btn btn-secondary btn-sm compare-copy" title="The link includes both input vectors" hidden>Copy share link</button>
+          </div>
+        </form>
+        <p class="dialog-error compare-error" role="alert"></p>
+        <p class="card-sub compare-share-status" aria-live="polite"></p>
+        <div class="compare-output" aria-live="polite"></div>
+      </section>
+
       <section class="card">
         <div class="card-head">
           <h2 class="card-title">Counterexamples</h2>
@@ -362,6 +380,7 @@
     </div>
   </dialog>
 
+  <script src="./compare.js" defer></script>
   <script src="./app.js" defer></script>
 </body>
 </html>
