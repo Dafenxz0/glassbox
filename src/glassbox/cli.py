@@ -14,6 +14,7 @@ from rich.table import Table
 
 from glassbox import __version__
 from glassbox.ir import DecompiledProgram, DecompileResult
+from glassbox.resources import default_models_dir
 from glassbox.types import (
     CEGISIteration,
     Counterexample,
@@ -32,13 +33,6 @@ zoo_app = typer.Typer(help="Manage and train built-in ONNX zoo models.", no_args
 app.add_typer(zoo_app, name="zoo")
 
 console = Console()
-
-
-def _default_models_dir() -> Path:
-    cwd_models = Path.cwd() / "models"
-    if cwd_models.is_dir():
-        return cwd_models
-    return Path(__file__).resolve().parents[2] / "models"
 
 
 def _sample_explanation_points(
@@ -190,7 +184,7 @@ def _print_benchmarks_table(benchmarks: list[Any], title: str = "Runtime Benchma
     table.add_column("p99 (us)", justify="right")
     table.add_column("Measured (inf/s)", justify="right")
     table.add_column("Size (B)", justify="right")
-    table.add_column("Speedup", justify="right")
+    table.add_column("vs ORT (batch 1)", justify="right")
     table.add_column("Max Diff", justify="right")
     table.add_column("Status")
 
@@ -198,6 +192,7 @@ def _print_benchmarks_table(benchmarks: list[Any], title: str = "Runtime Benchma
         status = "OK" if b.available else f"N/A ({b.note})"
         tput = b.measured_throughput_ips if b.measured_throughput_ips > 0 else b.throughput_ips
         native_ns = f"{b.native_loop_p50_ns:.1f}" if b.native_loop_p50_ns is not None else "-"
+        comparable = b.available and b.batch_size == 1 and b.native_loop_p50_ns is None
         table.add_row(
             b.runtime,
             str(b.batch_size),
@@ -207,7 +202,7 @@ def _print_benchmarks_table(benchmarks: list[Any], title: str = "Runtime Benchma
             f"{b.p99_us:.3f}" if b.available else "-",
             f"{tput:,.0f}" if b.available else "-",
             f"{b.artifact_bytes:,}" if b.artifact_bytes else "-",
-            f"{b.speedup_vs_onnx:.2f}x" if b.available else "-",
+            f"{b.speedup_vs_onnx:.2f}x" if comparable else "-",
             f"{b.max_diff_vs_ref:.2e}" if b.available else "-",
             status,
         )
@@ -309,7 +304,7 @@ def zoo_list(
     """List the built-in GlassBox benchmark zoo models."""
     from glassbox.zoo import list_zoo_models
 
-    target_dir = models_dir or _default_models_dir()
+    target_dir = models_dir or default_models_dir()
     items = list_zoo_models(target_dir)
 
     table = Table(title=f"GlassBox Model Zoo ({target_dir})", header_style="bold cyan")
@@ -352,7 +347,7 @@ def zoo_train(
     """Train and export all 4 built-in ONNX zoo models."""
     from glassbox.zoo import train_zoo
 
-    target_dir = models_dir or _default_models_dir()
+    target_dir = models_dir or default_models_dir(writable=True)
     target_dir.mkdir(parents=True, exist_ok=True)
     paths = train_zoo(target_dir, force=force)
     table = Table(title="Trained Zoo Models", header_style="bold cyan")

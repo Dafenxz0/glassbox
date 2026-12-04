@@ -23,6 +23,7 @@ from pydantic import BaseModel, FiniteFloat, ValidationError
 from glassbox import __version__
 from glassbox.cli import run_decompile_pipeline
 from glassbox.ir import DecompileResult
+from glassbox.resources import resource_root
 from glassbox.types import (
     CEGISIteration,
     DecompileConfig,
@@ -179,7 +180,7 @@ def create_app(
     site_dir: Path | None = None,
 ) -> FastAPI:
     """Create and configure the GlassBox Studio FastAPI application."""
-    root = Path(__file__).resolve().parents[2]
+    root = resource_root()
     resolved_models = (models_dir or (root / "models")).resolve()
     resolved_studio = (studio_dir or (root / "studio")).resolve()
     resolved_site = (site_dir or (root / "site")).resolve()

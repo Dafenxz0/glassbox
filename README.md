@@ -27,7 +27,7 @@ On Windows PowerShell, activate the environment with `.\.venv\Scripts\Activate.p
 
 The hosted Studio opens four recorded executions without installing Python. Select a model, inspect C99 or Rust, click a decision region, open its certificate or download its source. Each model has a shareable link.
 
-For uploads, custom slices and fresh verification runs, start the local engine from the checkout.
+For uploads, custom slices and fresh verification runs, start the local engine. From a checkout, install with `python -m pip install .`; if you already have the built wheel, install it with `python -m pip install /path/to/glassbox_decompiler-0.2.0-py3-none-any.whl`. A regular install includes the Studio UI and example models, so no checkout is required to launch it.
 
 ```sh
 glassbox studio

@@ -26,66 +26,51 @@ Agreement counts samples within tolerance for regression and matching predicted 
 
 ## CPU inference timings
 
-Each percentile is reported in **microseconds per sample**. Batch-64 rows divide elapsed batch time by 64. The C99 FFI row times one call from Python to the compiled library. The native C99 row times repeated evaluations inside C, amortizing one Python call over the entire loop. Choose the row that matches how your application calls the model.
+These are historical CPU measurements from the saved Studio runs, not guarantees of speed or equivalence for a new model. The snapshot records software versions and the C compiler (`ziglang cc`, `-O3`), but not the CPU model. The [machine-readable ledger](../studio/demo-data/benchmarks_summary.json) retains the full rows, artifact sizes, and original timing fields.
 
-The single-call measurements use 100 warm-ups and 2,000 timed calls by default. Batch-64 measurements use 25 warm-ups and 250 timed batches. Native timing takes percentiles across 25 loops of 10,000 evaluations each. Throughput comes from elapsed wall time. The speedup column divides the batch-one ONNX Runtime median by each row’s per-sample median. [Benchmark harness](../src/glassbox/benchmark.py)
+### Single-sample call latency (batch 1)
 
-The maximum difference column uses 200 deterministic domain samples. ONNX Runtime and PyTorch use the loaded ONNX model as the reference. Emitted Python and C99 use the decompiled IR as the reference. The recorded C compiler was `ziglang cc` with `-O3`. The runs record software versions but omit the CPU model. The timing tables describe that recorded environment.
+Values are **p50 / p95 / p99 in µs per call**, with 100 warm-ups and 2,000 timed calls by default. Each call handles one sample, so compare entries across a row for batch-one use. Inputs and, where applicable, C buffers are prepared before timing. These measurements include different invocation paths: the ONNX/PyTorch entries run the original network or its reconstruction, while the emitted Python/C99 entries run a synthesized program that may disagree with the network. C99 here includes the Python-to-C `ctypes` call.
 
-### `drone_altitude_pid`
+| Saved run | ONNX Runtime | PyTorch eager | Emitted Python | C99 via ctypes |
+| --- | ---: | ---: | ---: | ---: |
+| `drone_altitude_pid` | 8.7 / 25.2 / 38.703 | 23.85 / 56.5 / 91.315 | 0.3 / 0.4 / 0.5 | 0.5 / 0.9 / 1.2 |
+| `cartpole_policy` | 9 / 9.605 / 32.603 | 22.9 / 57.2 / 96.807 | 0.4 / 0.7 / 0.8 | 0.7 / 0.8 / 0.9 |
+| `reactor_safety_guard` | 6.3 / 9.7 / 24.703 | 16 / 26 / 59.011 | 0.7 / 0.9 / 1.2 | 0.5 / 0.8 / 0.8 |
+| `nonlinear_actuator` | 8.7 / 9.6 / 10.012 | 16 / 25.205 / 53.701 | 0.5 / 0.8 / 0.9 | 0.7 / 0.8 / 3.001 |
 
-| Runtime | p50 (µs) | p95 (µs) | p99 (µs) | Samples/s | Artifact (bytes) | p50 speedup | Max diff vs. reference |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| ONNX Runtime, batch 1 | 8.7 | 25.2 | 38.703 | 95,479 | 1,390 | 1.00× | 0 |
-| ONNX Runtime, batch 64 | 0.16562 | 0.47219 | 0.58297 | 5,921,978 | 1,390 | 52.53× | 0 |
-| PyTorch eager, batch 1 | 23.85 | 56.5 | 91.315 | 39,028 | 3,605 | 0.36× | 1.79e-07 |
-| Emitted Python | 0.3 | 0.4 | 0.5 | 3,479,471 | 6,020 | 29.00× | 0 |
-| C99, ctypes FFI | 0.5 | 0.9 | 1.2 | 1,838,573 | 224,256 | 17.40× | 2.22e-16 |
-| C99, native loop | 0.00351 | 0.003882 | 0.004888 | 284,835,365 | 224,256 | 2478.63× | 2.22e-16 |
+### Batch-64 throughput
 
-### `cartpole_policy`
+Throughput is measured from elapsed wall time, with 25 warm-ups and 250 timed batches by default. The snapshot only measured ONNX Runtime at batch 64. There is no batch-64 comparison with emitted Python or C99; single-sample timings cannot fill that gap.
 
-| Runtime | p50 (µs) | p95 (µs) | p99 (µs) | Samples/s | Artifact (bytes) | p50 speedup | Max diff vs. reference |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| ONNX Runtime, batch 1 | 9 | 9.605 | 32.603 | 107,245 | 1,602 | 1.00× | 0 |
-| ONNX Runtime, batch 64 | 0.11875 | 0.24766 | 0.51489 | 5,432,568 | 1,602 | 75.79× | 0 |
-| PyTorch eager, batch 1 | 22.9 | 57.2 | 96.807 | 38,734 | 3,733 | 0.39× | 3.81e-06 |
-| Emitted Python | 0.4 | 0.7 | 0.8 | 1,244,633 | 4,483 | 22.50× | 0 |
-| C99, ctypes FFI | 0.7 | 0.8 | 0.9 | 2,005,415 | 225,280 | 12.86× | 7.11e-15 |
-| C99, native loop | 0.00316 | 0.003392 | 0.0034076 | 312,773,677 | 225,280 | 2848.10× | 7.11e-15 |
+| Saved run | ONNX Runtime, batch 64 (samples/s) |
+| --- | ---: |
+| `drone_altitude_pid` | 5,921,978 |
+| `cartpole_policy` | 5,432,568 |
+| `reactor_safety_guard` | 5,771,798 |
+| `nonlinear_actuator` | 7,732,831 |
 
-### `reactor_safety_guard`
+### Native C99 loop (separate measurement)
 
-| Runtime | p50 (µs) | p95 (µs) | p99 (µs) | Samples/s | Artifact (bytes) | p50 speedup | Max diff vs. reference |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| ONNX Runtime, batch 1 | 6.3 | 9.7 | 24.703 | 130,809 | 1,792 | 1.00× | 0 |
-| ONNX Runtime, batch 64 | 0.15781 | 0.17031 | 0.22908 | 5,771,798 | 1,792 | 39.92× | 0 |
-| PyTorch eager, batch 1 | 16 | 26 | 59.011 | 41,837 | 3,989 | 0.39× | 1.24e-05 |
-| Emitted Python | 0.7 | 0.9 | 1.2 | 1,591,723 | 31,706 | 9.00× | 0 |
-| C99, ctypes FFI | 0.5 | 0.8 | 0.8 | 1,780,468 | 233,984 | 12.60× | 2.84e-14 |
-| C99, native loop | 0.0065 | 0.00655 | 0.0065576 | 167,504,188 | 233,984 | 969.23× | 2.84e-14 |
+Each data point is a loop average, not latency from a caller delivering one sample. The harness repeats evaluations inside C and times 25 such loops, amortizing the Python call and timer overhead across thousands of evaluations. Use this row to understand tight-loop throughput, not as a speedup versus Python-invoked ONNX Runtime.
 
-### `nonlinear_actuator`
+| Saved run | Median loop average (ns/evaluation) | Samples/s |
+| --- | ---: | ---: |
+| `drone_altitude_pid` | 3.51 | 284,835,365 |
+| `cartpole_policy` | 3.16 | 312,773,677 |
+| `reactor_safety_guard` | 6.5 | 167,504,188 |
+| `nonlinear_actuator` | 4.14 | 239,900,202 |
 
-| Runtime | p50 (µs) | p95 (µs) | p99 (µs) | Samples/s | Artifact (bytes) | p50 speedup | Max diff vs. reference |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| ONNX Runtime, batch 1 | 8.7 | 9.6 | 10.012 | 115,502 | 3,620 | 1.00× | 0 |
-| ONNX Runtime, batch 64 | 0.12969 | 0.22687 | 0.50414 | 7,732,831 | 3,620 | 67.08× | 0 |
-| PyTorch eager, batch 1 | 16 | 25.205 | 53.701 | 47,810 | 5,781 | 0.54× | 4.77e-07 |
-| Emitted Python | 0.5 | 0.8 | 0.9 | 2,110,372 | 14,146 | 17.40× | 0 |
-| C99, ctypes FFI | 0.7 | 0.8 | 3.001 | 1,422,374 | 227,328 | 12.43× | 4.44e-16 |
-| C99, native loop | 0.00414 | 0.0042 | 0.0045344 | 239,900,202 | 227,328 | 2101.45× | 4.44e-16 |
+### What the numerical differences mean
+
+Maximum differences in the timing ledger are sampled checks, not bounds. ONNX Runtime and PyTorch compare against the loaded ONNX model; emitted Python and C99 compare against the decompiled intermediate representation (IR). A tiny C99-to-IR difference means the emitter matches the synthesized program on those samples. It does not show that the synthesized program matches ONNX. Use the certificate and the agreement results above for the separate IR-to-ONNX comparison. [Benchmark harness](../src/glassbox/benchmark.py)
 
 ## Reproduce measurements locally
 
-From the repository root, measure the committed drone model and IR on your hardware.
+For a supported ONNX model and its emitted GlassBox IR, use:
 
 ```sh
-glassbox bench models/drone_altitude_pid.onnx bundles/drone_altitude_pid.gbundle/program.ir.json
+glassbox bench /path/to/model.onnx /path/to/program.ir.json
 ```
 
-To repeat the full model-zoo workflow, the generator loads the models, runs synthesis and verification, measures the runtimes and writes the Studio snapshots and the drone bundle. Running it updates tracked data files. [Generation script](../scripts/generate_demo_artifacts.py)
-
-```sh
-python scripts/generate_demo_artifacts.py
-```
+Record your CPU, software versions, compiler and flags with the results. Compare matching call modes and batch sizes first; keep native-loop results separate. The [snapshot generation script](../scripts/generate_demo_artifacts.py) reproduces the full model-zoo workflow and updates tracked data files.

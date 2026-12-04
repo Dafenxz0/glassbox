@@ -32,6 +32,8 @@ from glassbox.types import (
 )
 
 VALID_ACTIVATIONS = frozenset({"Relu", "Tanh", "Sigmoid", "Identity"})
+_FLOAT_CAST_TARGETS = {TensorProto.FLOAT: np.float32, TensorProto.DOUBLE: np.float64}
+_FLOAT_CAST_SOURCES = (np.float16, np.float32, np.float64)
 
 
 @dataclass
@@ -182,7 +184,15 @@ def _collect_constants(graph: onnx.GraphProto) -> tuple[dict[str, np.ndarray], i
                 perm = _get_attr(node, "perm", None)
                 constants[node.output[0]] = np.transpose(constants[node.input[0]], axes=perm)
         elif node.op_type == "Cast" and node.input and node.output and node.input[0] in constants:
-            constants[node.output[0]] = constants[node.input[0]]
+            source = constants[node.input[0]]
+            target = _FLOAT_CAST_TARGETS.get(_get_attr(node, "to"))
+            # Only fold the float conversions that we can model faithfully. In
+            # particular, do not treat quantizing or integer Casts as Identity.
+            if not node.domain and target is not None and source.dtype.type in _FLOAT_CAST_SOURCES:
+                with np.errstate(over="ignore", invalid="ignore"):
+                    cast = source.astype(target)
+                if np.isfinite(cast).all():
+                    constants[node.output[0]] = cast
     return constants, init_param_count
 
 
@@ -212,8 +222,8 @@ def _parse_sequential_mlp(
             continue
         if (
             node.op_type in ("Identity", "Transpose", "Cast")
-            and node.input
-            and node.input[0] in constants
+            and node.output
+            and node.output[0] in constants
         ):
             continue
         active_nodes.append(node)

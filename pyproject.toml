@@ -31,6 +31,8 @@ dev = [
     "pytest>=8.0",
     "httpx>=0.27",
     "ruff>=0.6",
+    "setuptools>=68.0",
+    "wheel",
 ]
 native = [
     "ziglang>=0.13",

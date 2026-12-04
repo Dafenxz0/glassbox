@@ -1,0 +1,12 @@
+include scripts/build_web.py
+include site/index.html site/favicon.svg site/share.jpg
+include site/assets/glassbox.css site/assets/home.js
+include site/assets/drone-surface.svg site/assets/drone-trace.json
+graft site/assets/fonts
+graft studio
+include models/cartpole_policy.onnx models/cartpole_policy.meta.json
+include models/drone_altitude_pid.onnx models/drone_altitude_pid.meta.json
+include models/nonlinear_actuator.onnx models/nonlinear_actuator.meta.json
+include models/reactor_safety_guard.onnx models/reactor_safety_guard.meta.json
+graft bundles/drone_altitude_pid.gbundle
+global-exclude *.pyc

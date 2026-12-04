@@ -4,14 +4,14 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / "dist"
+SITE_ASSETS = (
+    "index.html", "favicon.svg", "share.jpg", "assets/glassbox.css",
+    "assets/home.js", "assets/drone-surface.svg", "assets/drone-trace.json", "assets/fonts",
+)
 
 
 def main() -> None:
-    assets = (
-        "index.html", "favicon.svg", "share.jpg", "assets/glassbox.css",
-        "assets/home.js", "assets/drone-surface.svg", "assets/drone-trace.json", "assets/fonts",
-    )
-    for name in assets:
+    for name in SITE_ASSETS:
         src = ROOT / "site" / name
         dest = DIST / name
         dest.parent.mkdir(parents=True, exist_ok=True)
